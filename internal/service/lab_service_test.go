@@ -97,6 +97,9 @@ func TestTransferConflictRollback(t *testing.T) {
 	}
 	positions, _ := svc.ListPositions()
 	for _, p := range positions {
+		if p.ID == "P1" && (p.State != domain.PositionOccupied || p.SampleID != "S1") {
+			t.Fatalf("P1 should still hold S1, got %+v", p)
+		}
 		if p.ID == "P3" && p.SampleID != "S2" {
 			t.Fatalf("P3 should still hold S2")
 		}

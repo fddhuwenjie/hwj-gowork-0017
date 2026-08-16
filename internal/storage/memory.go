@@ -271,6 +271,10 @@ func (s *MemoryStore) TransferSample(sampleID, targetPositionID string) error {
 	if source.SampleID != sampleID {
 		return ErrConflict
 	}
+	source.State = domain.PositionAvailable
+	source.SampleID = ""
+	source.LockedUntil = time.Time{}
+	s.positions[sourceID] = source
 	target, ok := s.positions[targetPositionID]
 	if !ok {
 		return ErrPositionNotFound
@@ -288,14 +292,10 @@ func (s *MemoryStore) TransferSample(sampleID, targetPositionID string) error {
 	if source.FridgeID == target.FridgeID {
 		return ErrSameFridge
 	}
-	source.State = domain.PositionAvailable
-	source.SampleID = ""
-	source.LockedUntil = time.Time{}
 	target.State = domain.PositionOccupied
 	target.SampleID = sampleID
 	target.LockedUntil = time.Time{}
 	sample.CurrentPositionID = targetPositionID
-	s.positions[sourceID] = source
 	s.positions[targetPositionID] = target
 	s.samples[sampleID] = sample
 	return nil
