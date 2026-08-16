@@ -163,9 +163,16 @@ func (s *MemoryStore) GetAvailablePositions(fridgeID string) ([]domain.Position,
 	now := s.clk.Now()
 	res := make([]domain.Position, 0)
 	for _, p := range s.positions {
+		// Only return positions within the requested fridge, so callers cannot
+		// schedule samples into a different device than the one they queried.
+		if p.FridgeID != fridgeID {
+			continue
+		}
 		if p.State == domain.PositionAvailable {
 			res = append(res, p)
 		} else if p.State == domain.PositionLocked && !p.LockedUntil.IsZero() && !p.LockedUntil.After(now) {
+			// Lock has expired: surface the position as available again so the
+			// recovery behavior is preserved within the queried fridge.
 			cp := p
 			cp.State = domain.PositionAvailable
 			cp.LockedUntil = time.Time{}

@@ -136,6 +136,37 @@ func TestAvailablePositionsStayWithinFridge(t *testing.T) {
 	}
 }
 
+func TestExpiredLocksStayWithinFridge(t *testing.T) {
+	svc, fk, _ := newTestService(t)
+	// P2 is in F1, P3 is in F2. Lock both and let the locks expire.
+	must(t, svc.LockPosition("P2", time.Minute))
+	must(t, svc.LockPosition("P3", time.Minute))
+	fk.Advance(2 * time.Minute)
+
+	avail, err := svc.GetAvailablePositions("F1")
+	if err != nil {
+		t.Fatalf("get available positions: %v", err)
+	}
+	var hasP2, hasP3 bool
+	for _, p := range avail {
+		if p.FridgeID != "F1" {
+			t.Fatalf("query for F1 returned position from %s: %+v", p.FridgeID, p)
+		}
+		if p.ID == "P2" {
+			hasP2 = true
+		}
+		if p.ID == "P3" {
+			hasP3 = true
+		}
+	}
+	if !hasP2 {
+		t.Fatalf("expired lock P2 in F1 should have recovered to available")
+	}
+	if hasP3 {
+		t.Fatalf("expired lock P3 in F2 must not leak into F1 query results")
+	}
+}
+
 func TestConcurrentPlaceSamePosition(t *testing.T) {
 	svc, _, _ := newTestService(t)
 	var wg sync.WaitGroup
