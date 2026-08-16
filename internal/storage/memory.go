@@ -237,6 +237,9 @@ func (s *MemoryStore) MoveSample(sampleID, targetPositionID string) error {
 	if target.State != domain.PositionAvailable {
 		return ErrTargetUnavailable
 	}
+	if source.FridgeID != target.FridgeID {
+		return ErrSameFridge
+	}
 	source.State = domain.PositionAvailable
 	source.SampleID = ""
 	source.LockedUntil = time.Time{}
