@@ -64,6 +64,19 @@ func TestMoveSampleSameFridge(t *testing.T) {
 	}
 }
 
+func TestMoveRejectsCrossFridgeAndPreservesSource(t *testing.T) {
+	svc, _, _ := newTestService(t)
+	must(t, svc.PlaceSample(domain.Sample{ID: "S1", Name: "样品1"}, "P1"))
+	err := svc.MoveSample("S1", "P3")
+	if !errors.Is(err, storage.ErrSameFridge) {
+		t.Fatalf("cross-fridge move should return ErrSameFridge, got %v", err)
+	}
+	sample, _ := svc.GetSample("S1")
+	if sample.CurrentPositionID != "P1" {
+		t.Fatalf("rejected move should preserve P1, got %s", sample.CurrentPositionID)
+	}
+}
+
 func TestTransferSampleAcrossFridgesAtomic(t *testing.T) {
 	svc, _, _ := newTestService(t)
 	must(t, svc.PlaceSample(domain.Sample{ID: "S1", Name: "样品1"}, "P1"))
