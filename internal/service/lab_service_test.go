@@ -168,6 +168,45 @@ func TestLockedPositionConflict(t *testing.T) {
 	if sample.CurrentPositionID != "P1" {
 		t.Fatalf("locked target must not release source, got %s", sample.CurrentPositionID)
 	}
+	// A failed transfer must leave the source position untouched too, not
+	// just the sample pointer.
+	for _, p := range mustListPositions(t, svc) {
+		if p.ID == "P1" && (p.State != domain.PositionOccupied || p.SampleID != "S1") {
+			t.Fatalf("P1 should still hold S1, got %+v", p)
+		}
+	}
+}
+
+// TestTransferSameFridgeRollback guards the same-fridge failure path: a
+// transfer rejected with ErrSameFridge must not release the source position.
+func TestTransferSameFridgeRollback(t *testing.T) {
+	svc, _, _ := newTestService(t)
+	must(t, svc.PlaceSample(domain.Sample{ID: "S1", Name: "样品1"}, "P1"))
+	err := svc.TransferSample("S1", "P2")
+	if !errors.Is(err, storage.ErrSameFridge) {
+		t.Fatalf("expected ErrSameFridge, got %v", err)
+	}
+	sample, _ := svc.GetSample("S1")
+	if sample.CurrentPositionID != "P1" {
+		t.Fatalf("S1 should remain at P1, got %s", sample.CurrentPositionID)
+	}
+	for _, p := range mustListPositions(t, svc) {
+		if p.ID == "P1" && (p.State != domain.PositionOccupied || p.SampleID != "S1") {
+			t.Fatalf("P1 should still hold S1, got %+v", p)
+		}
+		if p.ID == "P2" && p.State != domain.PositionAvailable {
+			t.Fatalf("P2 should remain available, got %+v", p)
+		}
+	}
+}
+
+func mustListPositions(t *testing.T, svc *service.LabService) []domain.Position {
+	t.Helper()
+	positions, err := svc.ListPositions()
+	if err != nil {
+		t.Fatalf("list positions: %v", err)
+	}
+	return positions
 }
 
 func TestSeedDefaultSupportsCrossFridgeTransfer(t *testing.T) {
