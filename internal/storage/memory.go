@@ -182,6 +182,16 @@ func (s *MemoryStore) GetAvailablePositions(fridgeID string) ([]domain.Position,
 func (s *MemoryStore) PlaceSample(sample domain.Sample, positionID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// A sample ID may be placed at most once. Rejecting an already-known
+	// sample before touching any position keeps the first occupancy intact:
+	// the original position keeps the sample and the requested position stays
+	// available. Without this guard a second placement would mark a second
+	// position as occupied by the same sample while the sample record would
+	// only remember the latest position, leaving two positions showing the
+	// same sample.
+	if _, ok := s.samples[sample.ID]; ok {
+		return ErrSampleExists
+	}
 	if sample.CurrentPositionID != "" {
 		return ErrSampleAlreadyPlaced
 	}

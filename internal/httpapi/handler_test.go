@@ -26,6 +26,9 @@ func newTestHandler(t *testing.T) http.Handler {
 	if err := st.CreatePosition(domain.Position{ID: "P1", RackID: "R1", FridgeID: "F1", Code: "P1"}); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.CreatePosition(domain.Position{ID: "P2", RackID: "R1", FridgeID: "F1", Code: "P2"}); err != nil {
+		t.Fatal(err)
+	}
 	mux := http.NewServeMux()
 	NewHandler(service.NewLabService(st)).RegisterRoutes(mux)
 	return mux
@@ -58,5 +61,62 @@ func TestCreateAndGetSampleIncludesPosition(t *testing.T) {
 	}
 	if stored.CurrentPositionID != "P1" {
 		t.Fatalf("stored sample position = %q", stored.CurrentPositionID)
+	}
+}
+
+// TestPlaceSampleDuplicateRejectsSecondPosition covers the bug where a sample
+// already occupying a position could be placed into another empty position via
+// the API. The second placement must be rejected (409) and the first occupancy
+// must remain unchanged.
+func TestPlaceSampleDuplicateRejectsSecondPosition(t *testing.T) {
+	h := newTestHandler(t)
+	// First placement into P1 succeeds.
+	first := httptest.NewRecorder()
+	firstBody := bytes.NewBufferString(`{"id":"S1","name":"样品1","position_id":"P1"}`)
+	h.ServeHTTP(first, httptest.NewRequest(http.MethodPost, "/api/samples", firstBody))
+	if first.Code != http.StatusCreated {
+		t.Fatalf("first place status = %d, body = %s", first.Code, first.Body.String())
+	}
+	// Re-placing the same sample ID into a different empty position must fail.
+	second := httptest.NewRecorder()
+	secondBody := bytes.NewBufferString(`{"id":"S1","name":"样品1","position_id":"P2"}`)
+	h.ServeHTTP(second, httptest.NewRequest(http.MethodPost, "/api/samples", secondBody))
+	if second.Code != http.StatusConflict {
+		t.Fatalf("second place status = %d, want 409, body = %s", second.Code, second.Body.String())
+	}
+	// First occupancy unchanged: S1 still at P1, P2 still available.
+	get := httptest.NewRecorder()
+	h.ServeHTTP(get, httptest.NewRequest(http.MethodGet, "/api/samples/S1", nil))
+	var stored domain.Sample
+	if err := json.Unmarshal(get.Body.Bytes(), &stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored.CurrentPositionID != "P1" {
+		t.Fatalf("S1 should still be at P1, got %s", stored.CurrentPositionID)
+	}
+	positions := httptest.NewRecorder()
+	h.ServeHTTP(positions, httptest.NewRequest(http.MethodGet, "/api/positions", nil))
+	var list []domain.Position
+	if err := json.Unmarshal(positions.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	heldBy := 0
+	for _, p := range list {
+		switch p.ID {
+		case "P1":
+			if p.State != domain.PositionOccupied || p.SampleID != "S1" {
+				t.Fatalf("P1 should still hold S1, got %+v", p)
+			}
+		case "P2":
+			if p.State != domain.PositionAvailable || p.SampleID != "" {
+				t.Fatalf("P2 should still be available, got %+v", p)
+			}
+		}
+		if p.SampleID == "S1" {
+			heldBy++
+		}
+	}
+	if heldBy != 1 {
+		t.Fatalf("S1 should occupy exactly one position, got %d", heldBy)
 	}
 }

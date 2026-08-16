@@ -40,9 +40,40 @@ func TestPlaceSampleAndDuplicate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("place sample failed: %v", err)
 	}
+	// Re-placing the same sample ID into another (empty) position must fail so
+	// the sample is not recorded in two positions at once.
 	err = svc.PlaceSample(domain.Sample{ID: "S1", Name: "样品1"}, "P2")
 	if !errors.Is(err, storage.ErrSampleExists) {
 		t.Fatalf("expected ErrSampleExists, got %v", err)
+	}
+	// The first occupancy must be unchanged: S1 still points at P1, P1 still
+	// holds S1, and P2 stays available.
+	sample, err := svc.GetSample("S1")
+	if err != nil {
+		t.Fatalf("get sample: %v", err)
+	}
+	if sample.CurrentPositionID != "P1" {
+		t.Fatalf("S1 should still point at P1, got %s", sample.CurrentPositionID)
+	}
+	positions, _ := svc.ListPositions()
+	heldBy := 0
+	for _, p := range positions {
+		switch p.ID {
+		case "P1":
+			if p.State != domain.PositionOccupied || p.SampleID != "S1" {
+				t.Fatalf("P1 should still hold S1, got %+v", p)
+			}
+		case "P2":
+			if p.State != domain.PositionAvailable || p.SampleID != "" {
+				t.Fatalf("P2 should still be available, got %+v", p)
+			}
+		}
+		if p.SampleID == "S1" {
+			heldBy++
+		}
+	}
+	if heldBy != 1 {
+		t.Fatalf("S1 should occupy exactly one position, got %d", heldBy)
 	}
 }
 
