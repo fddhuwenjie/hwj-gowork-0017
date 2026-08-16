@@ -123,6 +123,16 @@ func TestLockExpiry(t *testing.T) {
 	must(t, svc.PlaceSample(domain.Sample{ID: "S1", Name: "样品1"}, "P2"))
 }
 
+func TestLockExpiresAtExactBoundary(t *testing.T) {
+	svc, fk, _ := newTestService(t)
+	must(t, svc.LockPosition("P2", time.Minute))
+	fk.Advance(time.Minute)
+	err := svc.PlaceSample(domain.Sample{ID: "S1", Name: "样品1"}, "P2")
+	if err != nil {
+		t.Fatalf("position should unlock at the exact deadline, got %v", err)
+	}
+}
+
 func TestConcurrentPlaceSamePosition(t *testing.T) {
 	svc, _, _ := newTestService(t)
 	var wg sync.WaitGroup

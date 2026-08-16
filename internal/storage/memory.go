@@ -326,7 +326,7 @@ func (s *MemoryStore) LockPosition(positionID string, duration time.Duration) er
 }
 
 func (s *MemoryStore) expireLockLocked(pos *domain.Position) {
-	if pos.State == domain.PositionLocked && !pos.LockedUntil.IsZero() && !pos.LockedUntil.After(s.clk.Now()) {
+	if pos.State == domain.PositionLocked && !pos.LockedUntil.IsZero() && pos.LockedUntil.Before(s.clk.Now()) {
 		pos.State = domain.PositionAvailable
 		pos.LockedUntil = time.Time{}
 		pos.SampleID = ""
