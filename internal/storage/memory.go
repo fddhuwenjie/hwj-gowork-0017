@@ -182,9 +182,6 @@ func (s *MemoryStore) GetAvailablePositions(fridgeID string) ([]domain.Position,
 func (s *MemoryStore) PlaceSample(sample domain.Sample, positionID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.samples[sample.ID]; ok {
-		return ErrSampleExists
-	}
 	if sample.CurrentPositionID != "" {
 		return ErrSampleAlreadyPlaced
 	}
