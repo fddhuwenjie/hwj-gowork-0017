@@ -123,6 +123,19 @@ func TestLockExpiry(t *testing.T) {
 	must(t, svc.PlaceSample(domain.Sample{ID: "S1", Name: "样品1"}, "P2"))
 }
 
+func TestAvailablePositionsStayWithinFridge(t *testing.T) {
+	svc, _, _ := newTestService(t)
+	positions, err := svc.GetAvailablePositions("F1")
+	if err != nil {
+		t.Fatalf("get available positions: %v", err)
+	}
+	for _, position := range positions {
+		if position.FridgeID != "F1" {
+			t.Fatalf("query for F1 returned position from %s: %+v", position.FridgeID, position)
+		}
+	}
+}
+
 func TestConcurrentPlaceSamePosition(t *testing.T) {
 	svc, _, _ := newTestService(t)
 	var wg sync.WaitGroup

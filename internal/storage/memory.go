@@ -163,9 +163,6 @@ func (s *MemoryStore) GetAvailablePositions(fridgeID string) ([]domain.Position,
 	now := s.clk.Now()
 	res := make([]domain.Position, 0)
 	for _, p := range s.positions {
-		if p.FridgeID != fridgeID {
-			continue
-		}
 		if p.State == domain.PositionAvailable {
 			res = append(res, p)
 		} else if p.State == domain.PositionLocked && !p.LockedUntil.IsZero() && !p.LockedUntil.After(now) {
